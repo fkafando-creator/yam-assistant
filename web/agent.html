@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Console Agent — Yam Assistant</title>
+<style>
+  :root {
+    --brown:#5C3D2E; --brown-2:#7A5240; --choco:#D2691E; --choco-2:#E8853D;
+    --wheat:#F5DEB3; --bg:#FAF3E7; --card:#FFFFFF; --ink:#3D2A20; --muted:#9B8674;
+    --agent:#2563EB; --agent-bg:#EEF4FE; --line:#EFE2C8;
+    --shadow:0 1px 3px rgba(92,61,46,.08), 0 4px 14px rgba(92,61,46,.06);
+  }
+  * { box-sizing:border-box; margin:0; }
+  html, body { height:100%; }
+  body { font-family:"Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+         background:var(--bg); color:var(--ink); display:flex; flex-direction:column; }
+  [hidden] { display:none !important; }
+  button { font-family:inherit; }
+
+  /* ---------- connexion ---------- */
+  #login { margin:auto; background:var(--card); padding:34px 38px; border-radius:16px;
+           border:1px solid var(--line); box-shadow:var(--shadow); text-align:center; }
+  #login h2 { color:var(--brown); margin-bottom:6px; }
+  #login p { color:var(--muted); font-size:.85rem; margin-bottom:18px; }
+  #tok { padding:11px 14px; width:260px; border:1.5px solid var(--line); border-radius:10px;
+         font-size:.95rem; outline:none; }
+  #tok:focus { border-color:var(--choco); }
+  .btn { border:0; border-radius:10px; padding:10px 16px; cursor:pointer; font-weight:650;
+         font-size:.88rem; transition:transform .12s, filter .12s; }
+  .btn:hover { transform:translateY(-1px); filter:brightness(1.05); }
+  .take { background:linear-gradient(135deg, var(--choco), var(--choco-2)); color:#fff; }
+  .close { background:#2E7D32; color:#fff; }
+
+  /* ---------- barre supérieure ---------- */
+  #top { background:linear-gradient(115deg, var(--brown) 0%, var(--brown-2) 55%, var(--choco) 130%);
+         color:#fff; padding:10px 18px; display:flex; align-items:center; gap:14px;
+         box-shadow:0 2px 12px rgba(92,61,46,.25); }
+  #top h1 { font-size:1rem; font-weight:650; display:flex; align-items:center; gap:9px; }
+  .tabs { display:flex; gap:6px; margin-left:18px; }
+  .tab { background:transparent; border:1px solid rgba(255,255,255,.3); color:#fff;
+         border-radius:18px; padding:6px 14px; font-size:.82rem; font-weight:600; cursor:pointer; }
+  .tab.on { background:#fff; color:var(--brown); border-color:#fff; }
+  #top a { margin-left:auto; color:#fff; font-size:.8rem; opacity:.85; text-decoration:none;
+           border:1px solid rgba(255,255,255,.3); border-radius:18px; padding:6px 12px;
+           white-space:nowrap; }
+  @media (max-width:640px) { #top a { display:none; } }
+  #top a:hover { opacity:1; background:rgba(255,255,255,.12); }
+
+  #main { flex:1; display:flex; overflow:hidden; }
+
+  /* ---------- vue conversations ---------- */
+  aside { width:300px; background:var(--card); border-right:1px solid var(--line);
+          padding:14px; overflow-y:auto; }
+  aside h2 { color:var(--brown); font-size:.95rem; margin-bottom:10px; }
+  .ticket { padding:11px 12px; border:1px solid var(--line); border-radius:12px;
+            margin-bottom:9px; cursor:pointer; font-size:.84rem; background:var(--card);
+            transition:border-color .15s, box-shadow .15s; }
+  .ticket:hover { border-color:var(--choco); }
+  .ticket.sel { border-color:var(--choco); background:#FFF7EE; box-shadow:var(--shadow); }
+  .ticket .uid { font-weight:650; color:var(--brown); display:flex; align-items:center; gap:6px; }
+  .badge { font-size:.68rem; font-weight:700; border-radius:10px; padding:2px 8px; }
+  .badge.waiting { background:#FEF3C7; color:#92400E; }
+  .badge.taken { background:#DBEAFE; color:#1D4ED8; }
+  .ticket .reason { color:var(--ink); margin-top:4px; overflow:hidden; text-overflow:ellipsis;
+                    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .meta { font-size:.7rem; color:var(--muted); margin-top:4px; }
+  .empty { color:var(--muted); font-size:.85rem; padding:8px 2px; }
+
+  #convcol { flex:1; display:flex; flex-direction:column; }
+  #head { padding:11px 16px; background:var(--card); border-bottom:1px solid var(--line);
+          display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  #title { font-weight:650; color:var(--brown); }
+  #conv { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px;
+          background-image:radial-gradient(rgba(210,105,30,.06) 1px, transparent 1.5px);
+          background-size:22px 22px; }
+  .msg { max-width:70%; padding:10px 14px; border-radius:14px; font-size:.9rem;
+         white-space:pre-wrap; box-shadow:var(--shadow); overflow-wrap:break-word; }
+  .client { align-self:flex-start; background:var(--card); border:1px solid var(--line);
+            border-bottom-left-radius:5px; }
+  .agentm { align-self:flex-end; background:var(--agent-bg); border:1px solid #C9DCFB;
+            border-bottom-right-radius:5px; }
+  .msg a { color:var(--choco); font-weight:600; }
+  footer { padding:10px 14px; background:var(--card); border-top:1px solid var(--line);
+           display:flex; gap:8px; }
+  #inp { flex:1; padding:10px 14px; border:1.5px solid var(--line); border-radius:22px;
+         outline:none; font-size:.92rem; }
+  #inp:focus { border-color:var(--choco); }
+  .send { background:linear-gradient(135deg, var(--choco), var(--choco-2)); color:#fff;
+          border-radius:50%; width:42px; height:42px; border:0; cursor:pointer; font-size:1rem; }
+
+  /* ---------- vue statistiques ---------- */
+  #stats { flex:1; overflow-y:auto; padding:22px; }
+  #stats h2 { color:var(--brown); font-size:1.05rem; margin-bottom:16px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));
+           gap:12px; margin-bottom:22px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px;
+          padding:14px 16px; box-shadow:var(--shadow); }
+  .tile .n { font-size:1.7rem; font-weight:700; color:var(--brown); line-height:1.2; }
+  .tile .l { font-size:.75rem; color:var(--muted); margin-top:3px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px;
+           padding:18px; box-shadow:var(--shadow); margin-bottom:18px; }
+  .panel h3 { font-size:.9rem; color:var(--brown); margin-bottom:14px; }
+  /* barres : une seule teinte (choco), extrémités arrondies, étiquettes au survol */
+  #days { display:flex; align-items:flex-end; gap:6px; height:150px; padding-top:18px; }
+  .day { flex:1; display:flex; flex-direction:column; align-items:center; gap:5px;
+         min-width:0; position:relative; }
+  .day .bar { width:70%; max-width:26px; background:var(--choco); border-radius:4px 4px 0 0;
+              transition:filter .12s; min-height:2px; }
+  .day:hover .bar { filter:brightness(1.15); }
+  .day .x { font-size:.62rem; color:var(--muted); white-space:nowrap; }
+  .day .tip { position:absolute; bottom:100%; margin-bottom:2px; background:var(--brown);
+              color:#fff; font-size:.7rem; padding:3px 8px; border-radius:6px;
+              opacity:0; pointer-events:none; transition:opacity .12s; white-space:nowrap; }
+  .day:hover .tip { opacity:1; }
+  .hbar-row { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:.82rem; }
+  .hbar-row .hl { width:130px; color:var(--ink); text-align:right; flex:none; }
+  .hbar-wrap { flex:1; background:#F6EDDD; border-radius:4px; height:16px; }
+  .hbar { height:100%; background:var(--choco); border-radius:4px; min-width:2px; }
+  .hbar-row .hv { width:34px; font-weight:650; color:var(--brown); }
+</style>
+</head>
+<body>
+<div id="login">
+  <h2>🧑🏾‍💼 Console Agent ZamaPay</h2>
+  <p>Réservée au service client — token dans le .env du serveur.</p>
+  <input id="tok" type="password" placeholder="Token agent">
+  <button class="btn take" onclick="start()">Entrer</button>
+</div>
+
+<div id="top" hidden>
+  <h1>🧑🏾‍💼 Console Agent</h1>
+  <div class="tabs">
+    <button class="tab on" id="tabConv" onclick="showTab('conv')">💬 Conversations</button>
+    <button class="tab" id="tabStats" onclick="showTab('stats')">📊 Statistiques</button>
+  </div>
+  <a href="/" target="_blank">Ouvrir le chat client ↗</a>
+</div>
+
+<div id="main" hidden>
+  <aside id="side"><h2>Tickets ouverts</h2><div id="list"></div></aside>
+  <div id="convcol">
+    <div id="head"><span id="title">Sélectionnez un ticket</span><span id="actions"></span></div>
+    <div id="conv"></div>
+    <footer>
+      <input id="inp" placeholder="Répondre au client... (votre 1er message rend le bot muet)">
+      <button class="send" onclick="reply()">➤</button>
+    </footer>
+  </div>
+  <div id="stats" hidden>
+    <h2>📊 Activité du support</h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="panel">
+      <h3>Tickets créés par jour — 14 derniers jours</h3>
+      <div id="days"></div>
+    </div>
+    <div class="panel">
+      <h3>Origine des escalades</h3>
+      <div id="origins"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let TOKEN = sessionStorage.agent_token || "", current = null, view = "conv";
+const H = () => ({ "X-Agent-Token": TOKEN, "Content-Type": "application/json" });
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function start(saved) {
+  if (!saved) TOKEN = document.getElementById("tok").value.trim();
+  fetch("/api/agent/tickets", { headers: H() }).then(r => {
+    if (!r.ok) { if (!saved) alert("Token invalide"); sessionStorage.removeItem("agent_token"); return; }
+    sessionStorage.agent_token = TOKEN;
+    document.getElementById("login").hidden = true;
+    document.getElementById("top").hidden = false;
+    document.getElementById("main").hidden = false;
+    showTab("conv");
+    refresh(); setInterval(refresh, 3000);
+  });
+}
+if (TOKEN) start(true);
+
+function showTab(t) {
+  view = t;
+  document.getElementById("tabConv").className = "tab" + (t === "conv" ? " on" : "");
+  document.getElementById("tabStats").className = "tab" + (t === "stats" ? " on" : "");
+  document.getElementById("side").hidden = t !== "conv";
+  document.getElementById("convcol").style.display = t === "conv" ? "flex" : "none";
+  document.getElementById("stats").hidden = t !== "stats";
+  if (t === "stats") loadStats();
+}
+
+/* ---------- conversations ---------- */
+async function refresh() {
+  if (view === "stats") { loadStats(); return; }
+  const ts = await (await fetch("/api/agent/tickets", { headers: H() })).json();
+  const list = document.getElementById("list");
+  list.innerHTML = ts.length ? "" : '<div class="empty">Aucun ticket ouvert ✅</div>';
+  for (const t of ts) {
+    const d = document.createElement("div");
+    d.className = "ticket" + (current === t.user_id ? " sel" : "");
+    d.innerHTML = `<div class="uid">#${t.id} — ${esc(t.user_id)}
+                     <span class="badge ${t.taken ? "taken" : "waiting"}">${t.taken ? "pris en charge" : "en attente"}</span>
+                   </div>
+                   <div class="reason">${esc(t.reason)}</div><div class="meta">${esc(t.created_at)}</div>`;
+    d.onclick = () => { current = t.user_id; loadConv(); refresh(); };
+    list.appendChild(d);
+  }
+  if (current) loadConv();
+}
+
+async function loadConv() {
+  const msgs = await (await fetch(`/api/agent/conversation?user_id=${encodeURIComponent(current)}`, { headers: H() })).json();
+  const conv = document.getElementById("conv");
+  const stick = conv.scrollTop + conv.clientHeight >= conv.scrollHeight - 30;
+  conv.innerHTML = "";
+  for (const m of msgs) {
+    const d = document.createElement("div");
+    d.className = "msg " + (m.sender === "client" ? "client" : "agentm");
+    d.innerHTML = (m.file
+      ? `📎 <a href="/files/${encodeURIComponent(m.file)}" target="_blank">${esc(m.body.replace("📎 ","")) || "pièce jointe"}</a>`
+      : esc(m.body)) + `<div class="meta">${esc(m.at)}</div>`;
+    conv.appendChild(d);
+  }
+  if (stick) conv.scrollTop = conv.scrollHeight;
+  document.getElementById("title").textContent = "Client " + current;
+  document.getElementById("actions").innerHTML =
+    `<button class="btn take" onclick="take()">🙋 Prendre en charge</button>
+     <button class="btn close" onclick="closeT()">✅ Clôturer</button>`;
+}
+
+const post = (url, body) => fetch(url, { method:"POST", headers:H(), body:JSON.stringify(body) });
+function take()  { post("/api/agent/take",  { user_id: current }).then(refresh); }
+function closeT(){ post("/api/agent/close", { user_id: current }).then(() => { current=null; document.getElementById("conv").innerHTML=""; document.getElementById("title").textContent="Sélectionnez un ticket"; document.getElementById("actions").innerHTML=""; refresh(); }); }
+function reply() {
+  const inp = document.getElementById("inp"), v = inp.value.trim();
+  if (!v || !current) return;
+  inp.value = "";
+  post("/api/agent/reply", { user_id: current, body: v }).then(refresh);
+}
+document.getElementById("inp").addEventListener("keydown", e => { if (e.key === "Enter") reply(); });
+
+/* ---------- statistiques ---------- */
+async function loadStats() {
+  const s = await (await fetch("/api/agent/stats", { headers: H() })).json();
+  const tiles = [
+    [s.tickets.open, "tickets ouverts"],
+    [s.tickets.taken, "pris en charge"],
+    [s.tickets.closed, "tickets clos"],
+    [s.active_conversations, "conversations connues"],
+    [s.avg_take_minutes === null ? "—" : s.avg_take_minutes + " min", "délai moyen de prise en charge"],
+    [s.messages_today, "messages support aujourd'hui"],
+  ];
+  document.getElementById("tiles").innerHTML = tiles
+    .map(([n, l]) => `<div class="tile"><div class="n">${esc(n)}</div><div class="l">${l}</div></div>`)
+    .join("");
+
+  // 14 jours pleins (jours vides = 0), barres mono-teinte, valeur au survol
+  const days = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const iso = d.toISOString().slice(0, 10);
+    days.push([iso, s.per_day[iso] || 0]);
+  }
+  const max = Math.max(1, ...days.map(([, n]) => n));
+  document.getElementById("days").innerHTML = days.map(([iso, n], idx) => {
+    const dd = iso.slice(8, 10) + "/" + iso.slice(5, 7);
+    const h = Math.round((n / max) * 118);
+    return `<div class="day">
+              <div class="tip">${dd} — ${n} ticket${n > 1 ? "s" : ""}</div>
+              <div class="bar" style="height:${h}px"></div>
+              <div class="x">${idx % 2 === 0 ? dd : ""}</div>
+            </div>`;
+  }).join("");
+
+  const O = [["Demande du client", s.origins.client], ["Décision de l'IA", s.origins.ia],
+             ["Pièce jointe", s.origins.piece_jointe]];
+  const omax = Math.max(1, ...O.map(([, n]) => n));
+  document.getElementById("origins").innerHTML = O.map(([l, n]) =>
+    `<div class="hbar-row"><div class="hl">${l}</div>
+       <div class="hbar-wrap"><div class="hbar" style="width:${Math.round((n / omax) * 100)}%"></div></div>
+       <div class="hv">${n}</div></div>`).join("");
+}
+</script>
+</body>
+</html>

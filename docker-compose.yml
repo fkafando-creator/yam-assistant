@@ -1,0 +1,35 @@
+services:
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - ollama_models:/root/.ollama
+    # GPU NVIDIA : décommenter (nécessite nvidia-container-toolkit)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    restart: unless-stopped
+
+  yam-assistant:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_PROVIDER: local
+      LOCAL_BASE_URL: http://ollama:11434/v1
+      LOCAL_MODEL: qwen3:8b
+      AGENT_TOKEN: change-moi-en-production
+    volumes:
+      - ./data:/app/data
+      - ./assistant/knowledge:/app/assistant/knowledge
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+volumes:
+  ollama_models:
+
+# Premier lancement :
+#   docker compose up -d
+#   docker compose exec ollama ollama pull qwen3:8b
+# Puis : http://IP_DU_SERVEUR:8000  (chat)  /agent (console)

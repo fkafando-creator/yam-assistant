@@ -1,0 +1,8 @@
+# Épinglé sur les versions testées (venv du projet) — `pip install -r requirements.txt`
+fastapi==0.139.0
+uvicorn==0.50.2
+httpx==0.28.1            # provider local (Ollama/vLLM, OpenAI-compatible)
+python-dotenv==1.2.2
+python-multipart==0.0.32
+google-genai==2.10.0     # provider gemini (optionnel si LLM_PROVIDER=local)
+streamlit==1.59.0        # uniquement pour la démo chat_web.py

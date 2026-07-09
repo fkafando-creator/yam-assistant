@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yam Assistant — ZamaPay</title>
+<style>
+  :root {
+    --brown:#5C3D2E; --brown-2:#7A5240; --choco:#D2691E; --choco-2:#E8853D;
+    --wheat:#F5DEB3; --bg:#FAF3E7; --card:#FFFFFF; --ink:#3D2A20; --muted:#9B8674;
+    --agent:#2563EB; --agent-bg:#EEF4FE;
+    --shadow:0 1px 3px rgba(92,61,46,.08), 0 4px 14px rgba(92,61,46,.06);
+  }
+  * { box-sizing:border-box; margin:0; }
+  html, body { height:100%; }
+  body {
+    font-family:"Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background:var(--bg); color:var(--ink);
+    display:flex; flex-direction:column;
+  }
+  /* fond discret : pointillés crème */
+  #chat-wrap {
+    flex:1; overflow:hidden; display:flex; justify-content:center;
+    background-image:radial-gradient(rgba(210,105,30,.06) 1px, transparent 1.5px);
+    background-size:22px 22px;
+  }
+
+  /* ---------- entête ---------- */
+  header {
+    background:linear-gradient(115deg, var(--brown) 0%, var(--brown-2) 55%, var(--choco) 130%);
+    color:#fff; padding:12px 18px; display:flex; align-items:center; gap:12px;
+    box-shadow:0 2px 12px rgba(92,61,46,.25);
+  }
+  #logo {
+    width:42px; height:42px; border-radius:50%; flex:none;
+    background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.35);
+    display:flex; align-items:center; justify-content:center; font-size:1.3rem;
+  }
+  header h1 { font-size:1.05rem; font-weight:650; letter-spacing:.2px; }
+  header .sub { font-size:.72rem; opacity:.75; margin-top:1px; }
+  #state {
+    margin-left:auto; font-size:.75rem; font-weight:600;
+    background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.25);
+    padding:5px 12px 5px 9px; border-radius:20px; display:flex; align-items:center; gap:7px;
+    white-space:nowrap;
+  }
+  #dot { width:8px; height:8px; border-radius:50%; background:#4ADE80; flex:none;
+         animation:pulse 2s infinite; }
+  #dot.waiting { background:#FACC15; } #dot.human { background:#60A5FA; }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.35)} 50%{box-shadow:0 0 0 5px rgba(255,255,255,0)} }
+
+  /* ---------- fil de discussion ---------- */
+  #chat {
+    width:100%; max-width:760px; overflow-y:auto; padding:20px 16px 12px;
+    display:flex; flex-direction:column; gap:4px;
+  }
+  .row { display:flex; align-items:flex-end; gap:8px; margin-top:10px;
+         animation:rise .28s cubic-bezier(.2,.9,.3,1.2) both; }
+  .row.user { flex-direction:row-reverse; }
+  @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  .avatar {
+    width:32px; height:32px; border-radius:50%; flex:none; font-size:1rem;
+    display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg, var(--choco), var(--choco-2)); color:#fff;
+    box-shadow:var(--shadow);
+  }
+  .avatar.agent-av { background:linear-gradient(135deg, #2563EB, #60A5FA); }
+  .msg {
+    max-width:76%; padding:11px 15px; border-radius:16px; font-size:.93rem;
+    line-height:1.5; white-space:pre-wrap; box-shadow:var(--shadow);
+    overflow-wrap:break-word;
+  }
+  .user .msg { background:linear-gradient(135deg, var(--choco), var(--choco-2));
+               color:#fff; border-bottom-right-radius:5px; }
+  .bot .msg  { background:var(--card); border:1px solid #F0E4CE; border-bottom-left-radius:5px; }
+  .agent .msg { background:var(--agent-bg); border:1px solid #C9DCFB; border-bottom-left-radius:5px; }
+  .agent .msg::before {
+    content:"Agent ZamaPay"; display:block; font-size:.7rem; color:var(--agent);
+    font-weight:700; letter-spacing:.3px; margin-bottom:4px; text-transform:uppercase;
+  }
+
+  /* indicateur de frappe : trois points qui dansent */
+  .typing-bubble { display:flex; gap:5px; align-items:center; padding:14px 16px; }
+  .typing-bubble i {
+    width:7px; height:7px; border-radius:50%; background:var(--muted); font-style:normal;
+    animation:bounce 1.2s infinite;
+  }
+  .typing-bubble i:nth-child(2){ animation-delay:.15s } .typing-bubble i:nth-child(3){ animation-delay:.3s }
+  .typing-bubble .lbl { font-size:.8rem; color:var(--muted); margin-left:4px; }
+  @keyframes bounce { 0%,60%,100%{ transform:none; opacity:.4 } 30%{ transform:translateY(-5px); opacity:1 } }
+
+  /* ---------- contenus riches (markdown) ---------- */
+  .msg table { border-collapse:collapse; margin:8px 0 4px; font-size:.86rem;
+               max-width:100%; display:block; overflow-x:auto; border-radius:8px; }
+  .msg th, .msg td { border:1px solid #EBDCC0; padding:6px 11px; text-align:left; white-space:nowrap; }
+  .msg th { background:var(--wheat); color:var(--brown); font-weight:650; }
+  .msg tr:nth-child(even) td { background:#FBF4E8; }
+  .msg ul { margin:6px 0 6px 18px; padding:0; white-space:normal; }
+  .msg li { margin:3px 0; }
+  .msg code { background:#F4ECE0; padding:1px 6px; border-radius:5px; font-size:.85em; }
+  .user .msg code { background:rgba(255,255,255,.25); }
+
+  /* ---------- accueil + suggestions ---------- */
+  #chips { display:flex; flex-wrap:wrap; gap:9px; padding:12px 4px 6px 40px; }
+  .chip {
+    background:var(--card); border:1.5px solid #EBD9BC; color:var(--brown);
+    border-radius:20px; padding:9px 15px; font-size:.86rem; font-weight:550; cursor:pointer;
+    box-shadow:var(--shadow); transition:transform .15s, box-shadow .15s, border-color .15s;
+  }
+  .chip:hover { transform:translateY(-2px); border-color:var(--choco);
+                box-shadow:0 6px 18px rgba(210,105,30,.22); }
+
+  /* ---------- zone de saisie ---------- */
+  footer { background:transparent; padding:10px 12px 14px; display:flex; justify-content:center; }
+  #bar {
+    width:100%; max-width:760px; display:flex; gap:8px; align-items:center;
+    background:var(--card); border:1px solid #EFE2C8; border-radius:28px;
+    padding:6px 6px 6px 8px; box-shadow:0 4px 20px rgba(92,61,46,.12);
+  }
+  #inp { flex:1; padding:10px 10px; border:0; font-size:.95rem; outline:none; background:transparent; color:var(--ink); }
+  #inp::placeholder { color:var(--muted); }
+  .rbtn {
+    border:0; border-radius:50%; width:42px; height:42px; font-size:1.05rem; flex:none;
+    cursor:pointer; transition:transform .12s, filter .12s;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .rbtn:hover { transform:scale(1.08); }
+  #attach { background:#F6EBD6; color:var(--brown); }
+  #send { background:linear-gradient(135deg, var(--choco), var(--choco-2)); color:#fff;
+          box-shadow:0 3px 10px rgba(210,105,30,.4); }
+  #send:active { transform:scale(.94); }
+
+  @media (max-width:520px) {
+    .msg { max-width:84%; }
+    #chips { padding-left:4px; }
+    header .sub { display:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div id="logo">💬</div>
+  <div>
+    <h1>Yam Assistant</h1>
+    <div class="sub">ZamaPay — paiement mobile</div>
+  </div>
+  <div id="state"><span id="dot"></span><span id="stateTxt">Assistant IA</span></div>
+</header>
+<div id="chat-wrap"><div id="chat"></div></div>
+<footer>
+  <div id="bar">
+    <input type="file" id="filein" hidden accept=".png,.jpg,.jpeg,.pdf,.webp">
+    <button class="rbtn" id="attach" title="Joindre un reçu / une capture">📎</button>
+    <input id="inp" placeholder="Écrivez votre message..." autocomplete="off">
+    <button class="rbtn" id="send" title="Envoyer">➤</button>
+  </div>
+</footer>
+<script>
+const API = "";  // même origine
+// ?user=22670000001 simule un client connecté — accepté par le serveur
+// UNIQUEMENT si DEMO_MODE=1 (test interne). Sinon : session anonyme signée.
+const demoUid = new URLSearchParams(location.search).get("user");
+let sessionToken = demoUid ? null : (localStorage.yam_session || null);
+
+async function ensureSession() {
+  if (demoUid || sessionToken) return;
+  const j = await (await fetch(API + "/api/session", { method: "POST" })).json();
+  sessionToken = j.token; localStorage.yam_session = j.token;
+}
+// corps d'identification à joindre à chaque requête
+const ident = () => demoUid ? { user_id: demoUid } : { session_token: sessionToken };
+const identQS = () => demoUid ? `user_id=${encodeURIComponent(demoUid)}`
+                              : `session_token=${encodeURIComponent(sessionToken || "")}`;
+let lastAgentId = 0;
+const chat = document.getElementById("chat"), inp = document.getElementById("inp");
+const LABELS = { bot:"Assistant IA", waiting:"En attente d'un agent", human:"Agent en ligne" };
+
+// --- Rendu markdown léger et SÛR (tableaux, gras, listes, code) ---
+// Tout est échappé AVANT transformation : aucune injection HTML possible.
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const inline = s => s
+  .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+  .replace(/`([^`]+)`/g, "<code>$1</code>");
+const isRow = l => /^\s*\|.+\|\s*$/.test(l);
+const isSep = l => /^\s*\|[\s:|-]+\|\s*$/.test(l);
+function md(text) {
+  const lines = esc(text).split("\n");
+  let html = "", i = 0, ul = false;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (isRow(l)) {                                   // bloc tableau
+      if (ul) { html += "</ul>"; ul = false; }
+      const rows = [];
+      while (i < lines.length && isRow(lines[i])) rows.push(lines[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => inline(c.trim()));
+      let head = true, t = "<table>";
+      for (const r of rows) {
+        if (isSep(r)) continue;
+        const tag = head ? "th" : "td"; head = false;
+        t += "<tr>" + cells(r).map(c => `<${tag}>${c}</${tag}>`).join("") + "</tr>";
+      }
+      html += t + "</table>"; continue;
+    }
+    if (/^\s*[-•*] +/.test(l)) {                      // liste à puces
+      if (!ul) { html += "<ul>"; ul = true; }
+      html += "<li>" + inline(l.replace(/^\s*[-•*] +/, "")) + "</li>"; i++; continue;
+    }
+    if (ul) { html += "</ul>"; ul = false; }
+    html += inline(l) + "<br>"; i++;
+  }
+  if (ul) html += "</ul>";
+  return html.replace(/(<br>)+$/, "");
+}
+
+const AVATARS = { bot:"🤖", agent:"🧑🏾‍💼" };
+function add(cls, text) {
+  const row = document.createElement("div");
+  row.className = "row " + (cls === "agent" ? "agent" : cls);
+  if (cls !== "user") {
+    const av = document.createElement("div");
+    av.className = "avatar" + (cls === "agent" ? " agent-av" : "");
+    av.textContent = AVATARS[cls] || AVATARS.bot;
+    row.appendChild(av);
+  }
+  const d = document.createElement("div");
+  d.className = "msg " + cls;
+  if (cls === "bot" || cls === "agent") d.innerHTML = md(text);
+  else if (cls === "typing") {
+    d.className = "msg bot typing-bubble";
+    d.innerHTML = "<i></i><i></i><i></i>" + (text ? `<span class="lbl">${esc(text)}</span>` : "");
+  }
+  else d.textContent = text;
+  row.appendChild(d);
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+  return row;   // .remove() supprime toute la ligne (avatar compris)
+}
+function setState(s) {
+  document.getElementById("stateTxt").textContent = LABELS[s] || s;
+  document.getElementById("dot").className = s === "bot" ? "" : s;
+}
+
+// --- Accueil : message + suggestions cliquables ---
+const SUGGESTIONS = [
+  "💸 Comment envoyer de l'argent ?",
+  "📊 Quels sont les frais et plafonds ?",
+  "🧾 Payer ma facture ONEA / SONABEL",
+  "🔐 J'ai oublié mon code PIN",
+];
+function showWelcome() {
+  add("bot", "Bonjour 👋 Je suis **Yam Assistant**. Posez-moi vos questions sur vos transferts, dépôts, factures, ou joignez un reçu (📎) pour une réclamation.");
+  const bar = document.createElement("div");
+  bar.id = "chips";
+  for (const s of SUGGESTIONS) {
+    const c = document.createElement("button");
+    c.className = "chip"; c.textContent = s;
+    c.onclick = () => { inp.value = s.replace(/^\S+ /, ""); send(); };
+    bar.appendChild(c);
+  }
+  chat.appendChild(bar);
+}
+function hideChips() { document.getElementById("chips")?.remove(); }
+
+// --- Restauration de l'historique au (re)chargement ---
+(async () => {
+  try {
+    await ensureSession();
+    const j = await (await fetch(`${API}/api/history?${identQS()}`)).json();
+    if (j.messages && j.messages.length) {
+      for (const m of j.messages) add(m.role === "user" ? "user" : "bot", m.body);
+    } else showWelcome();
+  } catch { showWelcome(); }
+})();
+
+async function send() {
+  const text = inp.value.trim(); if (!text) return;
+  hideChips();
+  inp.value = ""; add("user", text);
+  const t = add("typing", "");
+  try {
+    await ensureSession();
+    const r = await fetch(API + "/api/chat", { method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ ...ident(), message: text }) });
+    if (r.status === 401 && !demoUid) {   // session expirée : on en reprend une
+      localStorage.removeItem("yam_session"); sessionToken = null;
+      await ensureSession();
+      t.remove(); add("bot", "Petite reconnexion effectuée — renvoyez votre message.");
+      return;
+    }
+    const j = await r.json();
+    t.remove(); setState(j.state);
+    if (j.reply !== null && j.reply !== undefined) add("bot", j.reply || j.detail);
+  } catch { t.remove(); add("bot", "Connexion impossible, réessayez."); }
+}
+document.getElementById("send").onclick = send;
+inp.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+
+document.getElementById("attach").onclick = () => document.getElementById("filein").click();
+document.getElementById("filein").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  add("user", "📎 " + f.name);
+  await ensureSession();
+  const fd = new FormData();
+  if (demoUid) fd.append("user_id", demoUid); else fd.append("session_token", sessionToken);
+  fd.append("file", f);
+  const t = add("typing", "envoi du fichier…");
+  try {
+    const j = await (await fetch(API + "/api/upload", { method:"POST", body:fd })).json();
+    t.remove(); setState(j.state); add("bot", j.reply || j.detail);
+  } catch { t.remove(); add("bot", "Échec de l'envoi, réessayez."); }
+  e.target.value = "";
+};
+
+setInterval(async () => {   // réponses agent + état, toutes les 3 s
+  try {
+    await ensureSession();
+    const j = await (await fetch(`${API}/api/updates?${identQS()}&after=${lastAgentId}`)).json();
+    if (!j.state) return;   // 401/429 : on n'écrase pas l'affichage
+    setState(j.state);
+    for (const m of j.agent_messages) { add("agent", m.body); lastAgentId = m.id; }
+  } catch {}
+}, 3000);
+</script>
+</body>
+</html>

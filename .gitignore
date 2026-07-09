@@ -1,0 +1,20 @@
+# Secrets — ne JAMAIS committer
+.env
+
+# Bases locales (état, historique, uploads)
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+data/uploads/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Fichiers temporaires Office + documents internes (ne pas publier)
+~$*
+*.docx
+
+# Outils
+.pytest_cache/
